@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Local Attendance UI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Attendance — Local Web View</h1>
+    <p class="muted">A simple static site to view today's attendance CSV and quick run instructions.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Quick Run</h2>
+      <p>To serve this static site and let it read the attendance CSV, run the small server included in this folder from the project root (so the `attendance/` folder is reachable):</p>
+      <pre><code>python static_site/serve_site.py
+# then open http://127.0.0.1:8000/static_site/index.html
+</code></pre>
+      <p>If you prefer to use your existing Flask web UI, open <code>http://127.0.0.1:5000</code> instead.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Today's Attendance</h2>
+      <div id="msg" class="muted">Loading attendance...</div>
+      <table id="attendance-table" class="hidden">
+        <thead>
+          <tr><th>Time</th><th>Name</th><th>Student ID</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Notes</h2>
+      <ul>
+        <li>The page fetches <code>/attendance/attendance_YYYY-MM-DD.csv</code> from the server. Serve the project root so the attendance folder is reachable.</li>
+        <li>Camera-based actions (register, recognition) still run from the terminal app (<code>run_attendance.py</code> or the Flask app).</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <small>Local Static UI — project folder</small>
+  </footer>
+
+  <script>
+    // Build today's attendance CSV path and try to fetch it.
+    (function(){
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth()+1).padStart(2,'0');
+      const dd = String(now.getDate()).padStart(2,'0');
+      const filename = `/attendance/attendance_${yyyy}-${mm}-${dd}.csv`;
+
+      async function load(){
+        try{
+          const res = await fetch(filename);
+          if(!res.ok) throw new Error('Not found');
+          const text = await res.text();
+          const rows = text.trim().split('\n').map(r => r.split(','));
+          const tbody = document.querySelector('#attendance-table tbody');
+          // skip header row if present
+          let start = 0;
+          if(rows.length && rows[0][0].toLowerCase().includes('timestamp')) start = 1;
+          for(let i=start;i<rows.length;i++){
+            const tr = document.createElement('tr');
+            const cols = rows[i];
+            for(let c=0;c<3;c++){ const td = document.createElement('td'); td.textContent = (cols[c]||''); tr.appendChild(td);} 
+            tbody.appendChild(tr);
+          }
+          document.getElementById('msg').classList.add('hidden');
+          document.getElementById('attendance-table').classList.remove('hidden');
+        }catch(e){
+          document.getElementById('msg').textContent = 'No attendance file found for today at ' + filename + ' — make sure you run a server from the project root.';
+        }
+      }
+      load();
+    })();
+  </script>
+
+</body>
+</html>

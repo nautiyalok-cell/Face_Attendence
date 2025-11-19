@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Face Recognition Attendance</title>
+
+<style>
+    body {
+        margin: 0;
+        padding: 0;
+        font-family: "Poppins", sans-serif;
+        background: linear-gradient(135deg, #1d3557, #457b9d);
+        color: white;
+    }
+
+    h1, h2 {
+        text-align: center;
+        margin-top: 20px;
+        font-weight: 600;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: auto;
+        padding: 20px;
+    }
+
+    .card {
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+        padding: 20px;
+        border-radius: 14px;
+        margin: 20px 0;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        animation: fadeIn 0.6s ease;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    button {
+        padding: 12px 22px;
+        border: none;
+        border-radius: 8px;
+        background: #e63946;
+        color: white;
+        font-size: 15px;
+        cursor: pointer;
+        transition: 0.3s;
+        margin: 6px;
+    }
+
+    button:hover {
+        background: #ff4d5a;
+        transform: translateY(-2px);
+    }
+
+    .green {
+        background: #38b000;
+    }
+    .green:hover {
+        background: #4cd137;
+    }
+
+    video {
+        width: 280px;
+        border-radius: 12px;
+        margin-top: 10px;
+        border: 3px solid rgba(255,255,255,0.5);
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    th, td {
+        padding: 12px 10px;
+        border-bottom: 1px solid rgba(255,255,255,0.15);
+    }
+
+    th {
+        background: rgba(0,0,0,0.2);
+        font-weight: 600;
+    }
+
+</style>
+</head>
+<body>
+
+<h1>Face Recognition Attendance</h1>
+
+<div class="container">
+
+    <div class="card" style="text-align:center;">
+        <button onclick="startRecognition()" class="green">Strat Server Recognition</button>
+        <button onclick="openCamera()">Capture & Recognize</button>
+        <a href="/register"><button>Register Student</button></a>
+
+        <br>
+        <video id="preview" autoplay></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>Today's Attendance</h2>
+        <table id="attendanceTable">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Name</th>
+                    <th>Student ID</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+function startRecognition() {
+    fetch("/start_recognition", { method: "POST" })
+        .then(res => res.json())
+        .then(data => alert("Status: " + data.status));
+}
+
+function loadAttendance() {
+    fetch("/attendance.json")
+        .then(res => res.json())
+        .then(data => {
+            const body = document.querySelector("#attendanceTable tbody");
+            body.innerHTML = "";
+
+            if (!data.rows) return;
+            data.rows.forEach(row => {
+                body.innerHTML += `<tr>
+                    <td>${row.time}</td>
+                    <td>${row.name}</td>
+                    <td>${row.student_id}</td>
+                </tr>`;
+            });
+        });
+}
+
+setInterval(loadAttendance, 4000);
+loadAttendance();
+
+// ------- Camera + Recognition -------
+let video = document.getElementById("preview");
+
+function openCamera() {
+    navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+        setTimeout(captureAndSend, 3000);
+    });
+}
+
+function captureAndSend() {
+    const canvas = document.getElementById("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0);
+
+    canvas.toBlob(blob => {
+        const fd = new FormData();
+        fd.append("image", blob, "snap.jpg");
+
+        fetch("/recognize_frame", { method:"POST", body: fd })
+            .then(r => r.json())
+            .then(j => {
+                if (j.matches)
+                    alert("Detected: " + j.matches.map(x => x.name).join(", "));
+            });
+
+    }, "image/jpeg");
+}
+</script>
+
+</body>
+</html>

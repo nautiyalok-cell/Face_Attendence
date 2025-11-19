@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register Student</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f7f9fc;
+            margin: 0; padding: 0;
+        }
+        .container {
+            max-width: 450px;
+            margin: 40px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 10px #d1d1d1;
+        }
+        h2 { text-align: center; margin-bottom: 20px; }
+
+        input, button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 12px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 15px;
+        }
+        button {
+            background: #0066ff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover { background: #004ecc; }
+
+        video, canvas {
+            width: 100%;
+            margin-top: 10px;
+            border-radius: 10px;
+        }
+
+        .thumbs img {
+            width: 70px;
+            border-radius: 8px;
+            margin: 5px;
+            border: 2px solid #555;
+        }
+
+        #msg {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Register Student</h2>
+
+    <input type="text" id="name" placeholder="Student Name">
+    <input type="text" id="student_id" placeholder="Student ID">
+
+    <video id="camera" autoplay playsinline></video>
+    <button onclick="captureImage()">Capture Image</button>
+
+    <div class="thumbs" id="thumbs"></div>
+
+    <button onclick="submitData()">Submit Registration</button>
+
+    <p id="msg"></p>
+</div>
+
+<script>
+let images = [];
+const video = document.getElementById("camera");
+
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => { video.srcObject = stream; })
+    .catch(err => alert("Camera error: " + err));
+
+function captureImage() {
+    if (images.length >= 5) {
+        alert("You already captured 5 images");
+        return;
+    }
+
+    let canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    let ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0);
+
+    canvas.toBlob(blob => {
+        images.push(blob);
+        updatePreviews();
+    }, "image/jpeg");
+}
+
+function updatePreviews() {
+    document.getElementById("thumbs").innerHTML = "";
+    images.forEach(img => {
+        let url = URL.createObjectURL(img);
+        let im = document.createElement("img");
+        im.src = url;
+        document.getElementById("thumbs").appendChild(im);
+    });
+}
+
+function submitData() {
+    let name = document.getElementById("name").value.trim();
+    let student_id = document.getElementById("student_id").value.trim();
+
+    if (!name || !student_id) {
+        alert("Enter name & student ID");
+        return;
+    }
+    if (images.length < 5) {
+        alert("Capture 5 images");
+        return;
+    }
+
+    let form = new FormData();
+    form.append("name", name);
+    form.append("student_id", student_id);
+
+    images.forEach((img, i) => form.append("images", img, `img${i}.jpg`));
+
+    fetch("/register_student", {
+        method: "POST",
+        body: form
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === "success") {
+            document.getElementById("msg").innerHTML = "Registration Successful ✔";
+            images = [];
+            updatePreviews();
+        } else {
+            document.getElementById("msg").innerHTML = "Error: " + (res.error || "");
+        }
+    });
+}
+</script>
+</body>
+</html>
